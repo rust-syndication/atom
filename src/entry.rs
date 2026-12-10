@@ -21,7 +21,8 @@ use crate::source::Source;
 use crate::text::Text;
 use crate::toxml::{ToXml, WriterExt, XmlSafeWriter};
 use crate::util::{
-    atom_datetime, atom_text, attr_value, decode, default_fixed_datetime, skip, FixedDateTime,
+    atom_datetime, atom_text, attr_value, decode, default_fixed_datetime, rfc3339, skip,
+    FixedDateTime,
 };
 
 /// Represents an entry in an Atom feed
@@ -42,6 +43,7 @@ pub struct Entry {
     /// A universally unique and permanent URI.
     pub id: String,
     /// The last time the entry was modified.
+    #[cfg_attr(feature = "with-serde", serde(with = "crate::util::serde_datetime"))]
     pub updated: FixedDateTime,
     /// The authors of the feed.
     #[cfg_attr(feature = "builders", builder(setter(each = "author")))]
@@ -56,6 +58,10 @@ pub struct Entry {
     #[cfg_attr(feature = "builders", builder(setter(each = "link")))]
     pub links: Vec<Link>,
     /// The time of the initial creation or first availability of the entry.
+    #[cfg_attr(
+        feature = "with-serde",
+        serde(default, with = "crate::util::serde_option_datetime")
+    )]
     pub published: Option<FixedDateTime>,
     /// Information about rights held in and over the entry.
     pub rights: Option<Text>,
@@ -148,8 +154,8 @@ impl Entry {
     /// use std::str::FromStr;
     ///
     /// let mut entry = Entry::default();
-    /// entry.set_updated(FixedDateTime::from_str("2017-06-03T15:15:44-05:00").unwrap());
-    /// assert_eq!(entry.updated().to_rfc3339(), "2017-06-03T15:15:44-05:00");
+    /// entry.set_updated(FixedDateTime::from_str("2017-06-03T15:15:44-05:00[-05:00]").unwrap());
+    /// assert_eq!(entry.updated().to_string(), "2017-06-03T15:15:44-05:00[-05:00]");
     /// ```
     pub fn updated(&self) -> &FixedDateTime {
         &self.updated
@@ -165,7 +171,7 @@ impl Entry {
     /// use std::str::FromStr;
     ///
     /// let mut entry = Entry::default();
-    /// entry.set_updated(FixedDateTime::from_str("2017-06-03T15:15:44-05:00").unwrap());
+    /// entry.set_updated(FixedDateTime::from_str("2017-06-03T15:15:44-05:00[-05:00]").unwrap());
     /// ```
     pub fn set_updated<V>(&mut self, updated: V)
     where
@@ -312,8 +318,8 @@ impl Entry {
     /// use std::str::FromStr;
     ///
     /// let mut entry = Entry::default();
-    /// entry.set_published(FixedDateTime::from_str("2017-06-01T15:15:44-05:00").unwrap());
-    /// assert_eq!(entry.published().map(|x|x.to_rfc3339()), Some("2017-06-01T15:15:44-05:00".to_string()));
+    /// entry.set_published(FixedDateTime::from_str("2017-06-01T15:15:44-05:00[-05:00]").unwrap());
+    /// assert_eq!(entry.published().map(|x|x.to_string()), Some("2017-06-01T15:15:44-05:00[-05:00]".to_string()));
     /// ```
     pub fn published(&self) -> Option<&FixedDateTime> {
         self.published.as_ref()
@@ -329,7 +335,7 @@ impl Entry {
     /// use std::str::FromStr;
     ///
     /// let mut entry = Entry::default();
-    /// entry.set_published(FixedDateTime::from_str("2017-06-01T15:15:44-05:00").unwrap());
+    /// entry.set_published(FixedDateTime::from_str("2017-06-01T15:15:44-05:00[-05:00]").unwrap());
     /// ```
     pub fn set_published<V>(&mut self, published: V)
     where
@@ -691,14 +697,14 @@ impl Entry {
             .map_err(XmlError::new)?;
         writer.write_object_named(&self.title, "title")?;
         writer.write_text_element("id", &self.id)?;
-        writer.write_text_element("updated", &self.updated.to_rfc3339())?;
+        writer.write_text_element("updated", &rfc3339(&self.updated))?;
         writer.write_objects_named(&self.authors, "author")?;
         writer.write_objects(&self.categories)?;
         writer.write_objects_named(&self.contributors, "contributor")?;
         writer.write_objects(&self.links)?;
 
         if let Some(ref published) = self.published {
-            writer.write_text_element("published", &published.to_rfc3339())?;
+            writer.write_text_element("published", &rfc3339(published))?;
         }
 
         if let Some(ref rights) = self.rights {

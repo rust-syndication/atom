@@ -6,7 +6,7 @@ use std::io::BufReader;
 use atom::Error;
 
 use crate::atom::extension::ExtensionMap;
-use crate::atom::{Entry, Feed, Text};
+use crate::atom::{Entry, Feed, FixedDateTime, Text};
 
 macro_rules! feed {
     ($f:expr) => {{
@@ -16,12 +16,19 @@ macro_rules! feed {
     }};
 }
 
+fn rfc3339(datetime: &FixedDateTime) -> String {
+    datetime
+        .timestamp()
+        .display_with_offset(datetime.offset())
+        .to_string()
+}
+
 #[test]
 fn read_feed() {
     let feed = feed!("tests/data/feed.xml");
     assert_eq!(feed.title(), "Feed Title");
     assert_eq!(feed.id(), "urn:uuid:60a76c80-d399-11d9-b91C-0003939e0af6");
-    assert_eq!(feed.updated().to_rfc3339(), "2017-06-03T15:15:44-05:00");
+    assert_eq!(rfc3339(feed.updated()), "2017-06-03T15:15:44-05:00");
     assert_eq!(feed.icon(), Some("http://example.com/icon.png"));
     assert_eq!(feed.logo(), Some("http://example.com/logo.png"));
     assert_eq!(feed.rights().map(Text::as_str), Some("© 2017 John Doe"));
@@ -41,13 +48,13 @@ fn read_entry() {
     let entry = feed.entries().first().unwrap();
     assert_eq!(entry.title(), "Entry Title");
     assert_eq!(entry.id(), "http://example.com/article/1");
-    assert_eq!(entry.updated().to_rfc3339(), "2017-06-03T15:15:44-05:00");
+    assert_eq!(rfc3339(entry.updated()), "2017-06-03T15:15:44-05:00");
     assert_eq!(entry.authors().len(), 2);
     assert_eq!(entry.categories().len(), 2);
     assert_eq!(entry.contributors().len(), 2);
     assert_eq!(entry.links().len(), 2);
     assert_eq!(
-        entry.published().map(chrono::DateTime::to_rfc3339),
+        entry.published().map(rfc3339),
         Some("2017-06-01T15:15:44-05:00".to_string())
     );
     assert_eq!(entry.summary().map(Text::as_str), Some("Entry summary"));
@@ -65,13 +72,13 @@ fn read_entry_with_non_standard_dates() {
     let entry = feed.entries().first().unwrap();
     assert_eq!(entry.title(), "Entry Title");
     assert_eq!(entry.id(), "http://example.com/article/1");
-    assert_eq!(entry.updated().to_rfc3339(), "2017-06-03T15:15:44-05:00");
+    assert_eq!(rfc3339(entry.updated()), "2017-06-03T15:15:44-05:00");
     assert_eq!(entry.authors().len(), 2);
     assert_eq!(entry.categories().len(), 2);
     assert_eq!(entry.contributors().len(), 2);
     assert_eq!(entry.links().len(), 2);
     assert_eq!(
-        entry.published().map(chrono::DateTime::to_rfc3339),
+        entry.published().map(rfc3339),
         Some("2017-06-01T15:15:44-05:00".to_string())
     );
     assert_eq!(entry.summary().map(Text::as_str), Some("Entry summary"));
@@ -141,7 +148,7 @@ fn read_source() {
     let source = entry.source().unwrap();
     assert_eq!(source.title(), "Feed Title");
     assert_eq!(source.id(), "urn:uuid:60a76c80-d399-11d9-b91C-0003939e0af6");
-    assert_eq!(source.updated().to_rfc3339(), "2017-06-03T15:15:44-05:00");
+    assert_eq!(rfc3339(source.updated()), "2017-06-03T15:15:44-05:00");
     assert_eq!(source.icon(), Some("http://example.com/icon.png"));
     assert_eq!(source.logo(), Some("http://example.com/logo.png"));
     assert_eq!(source.rights().map(Text::as_str), Some("© 2017 John Doe"));
@@ -334,9 +341,9 @@ fn read_standalone_entry() {
     let entry = Entry::read_from(BufReader::new(file)).unwrap();
     assert_eq!(entry.title(), "Entry Title");
     assert_eq!(entry.id(), "http://example.com/article/1");
-    assert_eq!(entry.updated().to_rfc3339(), "2017-06-03T15:15:44-05:00");
+    assert_eq!(rfc3339(entry.updated()), "2017-06-03T15:15:44-05:00");
     assert_eq!(
-        entry.published().map(|d| d.to_rfc3339()).as_deref(),
+        entry.published().map(rfc3339).as_deref(),
         Some("2017-06-01T08:30:00-05:00")
     );
     assert_eq!(entry.summary().map(Text::as_str), Some("Entry summary"));

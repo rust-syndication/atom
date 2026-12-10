@@ -17,6 +17,9 @@ macro_rules! feed {
 fn write_feed() {
     let feed = feed!("tests/data/feed.xml");
     assert_eq!(feed.to_string().parse::<Feed>().unwrap(), feed);
+    assert!(feed
+        .to_string()
+        .contains("<updated>2017-06-03T15:15:44-05:00</updated>"));
 }
 
 #[test]
