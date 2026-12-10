@@ -4,6 +4,7 @@
 
 - Bump MSRV from 1.83.0 to 1.88.0 for `encoding_rs`. [#99](https://github.com/rust-syndication/atom/pull/99)
 - Replace C0 control characters, which XML 1.0 forbids, with U+FFFD when writing a feed or entry instead of producing a document that conforming parsers reject. [`#101`](https://github.com/rust-syndication/atom/pull/101)
+- **Breaking:** replace `chrono` with `jiff`. `FixedDateTime` is now an alias of `jiff::ZonedDateTime`, and the crate re-exports `jiff`. Parsing one with `FromStr` needs a bracketed zone, such as `2017-06-03T15:15:44-05:00[-05:00]`. With `with-serde`, UTC dates serialize as `+00:00` instead of `Z`. Dates after 9999-12-30T22:00Z, the end of jiff's range, now fail to parse, and unknown zone names such as `CET` are read as UTC.
 
 ## 0.12.10 - 2026-07-30
 

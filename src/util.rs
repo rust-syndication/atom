@@ -8,13 +8,62 @@ use quick_xml::{
 use crate::error::{Error, XmlError};
 use std::borrow::Cow;
 use std::io::BufRead;
-use std::str::FromStr;
 
-/// Alias of `::chrono::DateTime<::chrono::FixedOffset>`
-pub type FixedDateTime = ::chrono::DateTime<::chrono::FixedOffset>;
+/// Alias of `::jiff::ZonedDateTime`
+pub type FixedDateTime = ::jiff::ZonedDateTime;
 
 pub fn default_fixed_datetime() -> FixedDateTime {
-    FixedDateTime::from_str("1970-01-01T00:00:00Z").unwrap()
+    ::jiff::Timestamp::UNIX_EPOCH.to_zoned_datetime(::jiff::tz::TimeZone::UTC)
+}
+
+pub(crate) fn rfc3339(datetime: &FixedDateTime) -> String {
+    datetime
+        .timestamp()
+        .display_with_offset(datetime.offset())
+        .to_string()
+}
+
+#[cfg(feature = "with-serde")]
+pub(crate) mod serde_datetime {
+    use super::{rfc3339, FixedDateTime};
+    use serde::{de::Error, Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(
+        datetime: &FixedDateTime,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&rfc3339(datetime))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<FixedDateTime, D::Error> {
+        let string = String::deserialize(deserializer)?;
+        diligent_date_parser::parse_date(&string)
+            .ok_or_else(|| D::Error::custom(format!("invalid date: {}", string)))
+    }
+}
+
+#[cfg(feature = "with-serde")]
+pub(crate) mod serde_option_datetime {
+    use super::FixedDateTime;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[derive(Serialize, Deserialize)]
+    struct Wrapper(#[serde(with = "super::serde_datetime")] FixedDateTime);
+
+    pub fn serialize<S: Serializer>(
+        datetime: &Option<FixedDateTime>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        datetime.clone().map(Wrapper).serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<FixedDateTime>, D::Error> {
+        Ok(Option::<Wrapper>::deserialize(deserializer)?.map(|Wrapper(datetime)| datetime))
+    }
 }
 
 pub(crate) fn decode<'s, 'r, B: BufRead>(
