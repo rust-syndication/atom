@@ -5,7 +5,7 @@ use std::fmt;
 /// An error that occurred while performing an Atom operation.
 #[non_exhaustive]
 pub enum Error {
-    /// Unable to parse XML.
+    /// Unable to read or write Atom XML. See [`std::error::Error::source`] for details.
     Xml(XmlError),
     /// Input did not begin with an opening feed tag.
     InvalidStartTag,
@@ -37,9 +37,9 @@ impl StdError for Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {
-            Error::Xml(ref err) => fmt::Display::fmt(err, f),
+            Error::Xml(_) => f.write_str("failed to process Atom XML"),
             Error::InvalidStartTag => write!(f, "input did not begin with an opening feed tag"),
-            Error::Eof => write!(f, "unexpected end of input"),
+            Error::Eof => f.write_str("unexpected end of Atom input"),
             Error::WrongDatetime(ref datetime) => write!(
                 f,
                 "timestamps must be formatted by RFC3339, rather than {}",
@@ -93,5 +93,17 @@ mod test {
         fn assert_send_sync<T: Send + Sync>() {}
         assert_send_sync::<Error>();
         assert_send_sync::<XmlError>();
+    }
+
+    #[test]
+    fn xml_error_keeps_details_in_the_source() {
+        let err = Error::Xml(XmlError::new(std::io::Error::other("write failed")));
+        assert_eq!(err.to_string(), "failed to process Atom XML");
+        assert_eq!(err.source().unwrap().to_string(), "write failed");
+    }
+
+    #[test]
+    fn eof_identifies_the_input() {
+        assert_eq!(Error::Eof.to_string(), "unexpected end of Atom input");
     }
 }
