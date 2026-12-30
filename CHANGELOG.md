@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add Atom context to XML and end-of-input errors. XML error details remain available through `Error::source()` without being repeated in the error chain. [#61](https://github.com/rust-syndication/atom/issues/61)
 - Bump MSRV from 1.83.0 to 1.88.0 for `encoding_rs`. [#99](https://github.com/rust-syndication/atom/pull/99)
 - Replace C0 control characters, which XML 1.0 forbids, with U+FFFD when writing a feed or entry instead of producing a document that conforming parsers reject. [`#101`](https://github.com/rust-syndication/atom/pull/101)
 
